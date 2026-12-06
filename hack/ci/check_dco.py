@@ -12,7 +12,7 @@ def git(*args, **kwargs):
 
 def signed_off(author_name, author_email, message):
     # Let Git distinguish the trailer block from text quoted in the body.
-    trailers = git("interpret-trailers", "--parse", input=message)
+    trailers = git("interpret-trailers", "--no-divider", "--parse", input=message)
     for line in trailers.splitlines():
         match = re.fullmatch(
             r"Signed-off-by: ([^<>\r\n]+) <([^<>\s]+@[^<>\s]+)>", line, re.I
