@@ -31,6 +31,6 @@ if cosign verify-blob --key synthetic.pub --new-bundle-format=false \
   exit 1
 fi
 cp blob.txt blob.sig synthetic.pub "$evidence/"
-printf '%s\n' '{"installed":"v3.0.4","bootstrap":"v3.1.4","validBlob":"verified","tamperedBlob":"rejected","transparencyLogUpload":false,"keyless":false}' \
+printf '%s\n' '{"installed":"v3.0.4","bootstrap":"v3.1.5","validBlob":"verified","tamperedBlob":"rejected","transparencyLogUpload":false,"keyless":false}' \
   > "$evidence/result.json"
 cat "$evidence/result.json"

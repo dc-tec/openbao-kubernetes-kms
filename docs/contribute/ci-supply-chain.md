@@ -74,7 +74,7 @@ purpose.
 ### Non-publishing action rehearsal
 
 `Action rehearsal` tests the candidate App-token action 3.4.0 and Cosign
-installer 4.1.3 separately from release workflows. It does not create tags,
+installer 4.1.4 separately from release workflows. It does not create tags,
 release PRs, releases, packages, attestations, or registry writes.
 
 The App lane uses the existing `OPENBAO_KMS_RELEASE_PR_APP_ID` and
@@ -94,7 +94,7 @@ App, add credentials, or widen permissions. Inspect both the scope receipt
 and the final post-action receipt before claiming token qualification.
 
 The installer lane requests the existing Cosign 3.0.4 target through the
-candidate installer's checksum-verified 3.1.4 bootstrap. Its log records the
+candidate installer's checksum-verified 3.1.5 bootstrap. Its log records the
 bootstrap download and verification. A temporary local key signs a synthetic
 blob without signing-service configuration or transparency-log upload.
 Verification must accept that blob and reject a modified blob. Artifacts

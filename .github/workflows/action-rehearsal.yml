@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - .github/workflows/action-rehearsal.yml
+      - .github/workflows/release.yml
       - .github/actions/token-revocation-probe/**
       - hack/ci/rehearse-cosign.sh
   workflow_dispatch:
@@ -89,7 +90,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install candidate Cosign through its verified bootstrap
-        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           cosign-release: v3.0.4
           install-dir: ${{ runner.temp }}/kms-rehearsal-cosign
