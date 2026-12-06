@@ -18,6 +18,18 @@ class TrailerTests(unittest.TestCase):
     def test_accepts_author_trailer(self):
         self.assertTrue(signed_off(NAME, EMAIL, f"Subject\n\n{SIGNOFF}\n"))
 
+    def test_accepts_signoff_after_dependabot_metadata_separator(self):
+        message = (
+            "Subject\n\nDependency update.\n\n---\nupdated-dependencies:\n"
+            "- dependency-name: example/action\n...\n\n"
+            "Signed-off-by: dependabot[bot] <support@github.com>\n"
+        )
+        self.assertTrue(signed_off(
+            "dependabot[bot]",
+            "49699333+dependabot[bot]@users.noreply.github.com",
+            message,
+        ))
+
     def test_accepts_multiple_trailers(self):
         message = f"Subject\n\nReviewed-by: Reviewer <review@example.test>\n{SIGNOFF}\n"
         self.assertTrue(signed_off(NAME, EMAIL, message))
