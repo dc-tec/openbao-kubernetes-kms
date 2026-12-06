@@ -4,6 +4,7 @@ description: "Set up the pinned development environment, run the required checks
 eyebrow: Contribute
 weight: 10
 verifiedBy:
+  - .github/workflows/ci.yml
   - devenv.nix
   - mk/checks.mk
   - mk/deployment.mk
@@ -27,6 +28,13 @@ devenv tasks run kms:bootstrap
 The shell sets `GOTOOLCHAIN=local` and starts no services or credentials. Use
 `devenv shell` for an interactive shell, or `devenv --profile editor shell` to
 add the Go language server and debugger.
+
+The hosted `Devenv Contract (advisory)` job installs Nix on Ubuntu 24.04
+(`x86_64-linux`). Installer action 32.1.0 uses Nix 2.36.0 by default; this
+Nix release does not provide an `x86_64-darwin` installer for Intel macOS.
+The job does not validate Nix installation on macOS. The
+`darwin/amd64` and `darwin/arm64` workstation CLI artifacts are cross-built
+by `make release-artifacts` in the core gate.
 
 ## Check your change
 
