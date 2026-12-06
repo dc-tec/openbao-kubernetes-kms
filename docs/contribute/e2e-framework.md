@@ -35,6 +35,8 @@ Kind and kubectl.
 | Transit rotation | `make test-e2e-provider-rotation-openbao-ci` | Two-node promotion, pending decrypt and discovery, minimum versions, retirement, writer lock, and rollback rejection. |
 | Upgrade and rollback | `make test-e2e-provider-upgrade-rollback-openbao-ci` | Incompatible state rejection in both release directions, file preservation, and readback after restoring the original release. |
 | Kind smoke | `make test-e2e-kind-smoke` | Real API server encryption, raw etcd envelopes, restart, and readback. |
+| Kind hybrid TLS | `make test-e2e-kind-hybrid-tls` | File-JWT login, KMS v2 Secret encryption, and cold readback against each pinned OpenBao listener. Checks the negotiated TLS group and tests classical-only clients. |
+| Kind required hybrid TLS | `make test-e2e-kind-require-hybrid-tls` | Enforces the client policy on both pinned listeners. Exercises a classical-only listener and recovery on OpenBao 2.7.0. |
 | Kind OAuth | `make test-e2e-kind-oauth2` | Pinned Keycloak, OpenBao OIDC discovery, generated provider static pod, both client authentication methods, secret rotation, issuer outage, and recovery while the protected API is stopped. Auth-failure waits include the full maximum token TTL, two probe intervals, two login timeouts, and five seconds of scheduling margin. Status, Encrypt, and Decrypt rejection assertions remain required. |
 | Kind convergence | `make test-e2e-kind-convergence` | Three API servers converge through node-local providers. |
 | Kind upgrade | `make test-e2e-kind-upgrade-rollback` | Static pod preview.2 upgrade rejection and cold readback after returning to preview.2. |
@@ -125,6 +127,31 @@ the run; no additional provenance service is needed.
 Fresh Harvester lab installations use Raft storage. Existing file-backed lab
 data requires a separate migration before using OpenBao 2.7; changing the
 storage stanza does not migrate data.
+
+## Hybrid TLS qualification
+
+Run `make test-e2e-kind-hybrid-tls` to test every OpenBao image in
+`validation.openbao.previewMatrix` with the primary Kind node image.
+To test an existing provider image, load it into Docker and set
+`E2E_PROVIDER_BUILD=false` and `E2E_PROVIDER_IMAGE` to its local tag.
+
+Each row starts an isolated control plane and sets the OpenBao API listener to
+TLS 1.3 with `tls_key_exchange_preferences = ["X25519MLKEM768"]`. A probe
+uses the provider's default TLS configuration and records the negotiated
+version, key-exchange group, and cipher suite. Separate probes test whether the
+listener accepts a classical-only TLS 1.3 client or a TLS 1.2 client.
+
+The provider uses a file JWT. The test verifies the KMS v2 envelope in etcd,
+verifies reauthentication after JWT signing key rotation, restarts the API
+server, and reads back the original Secret. See [Compatibility](/docs/reference/compatibility/#hybrid-tls-to-openbao)
+for the observed behavior on each OpenBao version.
+
+Run `make test-e2e-kind-require-hybrid-tls` with a provider build that supports
+`require-hybrid`. This lane enables the policy on the provider and checks the
+negotiated group with `doctor`. On OpenBao 2.7.0 it restarts the same backend
+with an X25519-only listener, checks that the provider rejects KMS operations,
+and restores the hybrid group before reading the existing Secret after an API
+server restart. The fixture retains its CA, Transit key, and Raft data.
 
 ## Upgrade and soak qualification
 

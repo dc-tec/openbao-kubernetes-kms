@@ -84,6 +84,7 @@ type OpenBaoEnvironmentConfig struct {
 	JWTIssuer               string
 	JWTAudience             string
 	JWTSubject              string
+	TLSKeyExchangeGroup     tls.CurveID
 	CertAuth                bool
 	CertAuthAliasNameSource string
 }
@@ -124,6 +125,7 @@ type OpenBaoEnvironment struct {
 	jwtSubject              string
 	certAuthAliasNameSource string
 	certAuth                bool
+	tlsKeyExchangeGroup     tls.CurveID
 	managedStorageVolume    bool
 }
 
@@ -284,8 +286,8 @@ func StartOpenBaoEnvironment(ctx context.Context, cfg OpenBaoEnvironmentConfig) 
 	}
 	containerName := "bao-kms-e2e-" + suffix
 	managedStorageVolume := false
-	if cfg.CertAuth && cfg.StorageVolume == "" {
-		cfg.StorageVolume = "bao-kms-e2e-certauth-" + suffix
+	if (cfg.CertAuth || cfg.TLSKeyExchangeGroup != 0) && cfg.StorageVolume == "" {
+		cfg.StorageVolume = "bao-kms-e2e-raft-" + suffix
 		managedStorageVolume = true
 		if err := createOpenBaoStorageVolume(ctx, dockerPath, cfg.StorageVolume); err != nil {
 			_ = os.RemoveAll(certDir)
@@ -319,7 +321,9 @@ func StartOpenBaoEnvironment(ctx context.Context, cfg OpenBaoEnvironmentConfig) 
 		jwtSubject:              cfg.JWTSubject,
 		certAuthAliasNameSource: cfg.CertAuthAliasNameSource,
 		certAuth:                cfg.CertAuth,
-		managedStorageVolume:    managedStorageVolume,
+		tlsKeyExchangeGroup:     cfg.TLSKeyExchangeGroup,
+
+		managedStorageVolume: managedStorageVolume,
 	}
 	if err := environment.startContainer(ctx, cfg.Image); err != nil {
 		_ = environment.Close(context.Background())
@@ -671,6 +675,18 @@ func (f *OpenBaoEnvironment) StartStoppedContainer(ctx context.Context) error {
 	return f.waitUntilReady(ctx, 45*time.Second)
 }
 
+// RestartTLSListener changes the only TLS 1.3 group and preserves the CA and Raft data.
+func (f *OpenBaoEnvironment) RestartTLSListener(ctx context.Context, group tls.CurveID) error {
+	if f.tlsKeyExchangeGroup == 0 || (group != tls.X25519 && group != tls.X25519MLKEM768) {
+		return errors.New("expected a TLS 1.3 listener and a supported fixture group")
+	}
+	if err := f.StopContainerKeepAddress(ctx); err != nil {
+		return err
+	}
+	f.tlsKeyExchangeGroup = group
+	return f.StartStoppedContainer(ctx)
+}
+
 // UpgradeImage restarts the server with a new image while retaining Raft data and identity.
 func (f *OpenBaoEnvironment) UpgradeImage(ctx context.Context, image string) error {
 	if f.storageVolume == "" || image == "" {
@@ -934,7 +950,7 @@ func (f *OpenBaoEnvironment) startRaftStorageContainer(ctx context.Context, imag
 		f.ClientCertFile = clientCertFile
 		f.ClientKeyFile = clientKeyFile
 	}
-	if err := writeOpenBaoRaftStorageConfig(f.certDir, f.certAuth); err != nil {
+	if err := f.writeRaftStorageConfig(); err != nil {
 		return err
 	}
 	if err := f.prepareStorageVolume(ctx, image); err != nil {
@@ -1004,11 +1020,18 @@ func removeOpenBaoStorageVolume(ctx context.Context, dockerBinary string, storag
 	return nil
 }
 
-func writeOpenBaoRaftStorageConfig(dir string, requestClientCerts bool) error {
+func (f *OpenBaoEnvironment) writeRaftStorageConfig() error {
 	clientCertConfig := ""
-	if requestClientCerts {
+	if f.certAuth {
 		clientCertConfig = `  tls_disable_client_certs = false
 `
+	}
+	tlsGroupConfig := ""
+	if f.tlsKeyExchangeGroup != 0 {
+		tlsGroupConfig = fmt.Sprintf(`  tls_min_version = "tls13"
+  tls_max_version = "tls13"
+  tls_key_exchange_preferences = [%q]
+`, f.tlsKeyExchangeGroup.String())
 	}
 	raw := fmt.Sprintf(`disable_mlock = true
 api_addr = "https://localhost:8200"
@@ -1024,11 +1047,10 @@ listener "tcp" {
   cluster_address = "0.0.0.0:8201"
   tls_cert_file = "/bao/tls/server.crt"
   tls_key_file = "/bao/tls/server.key"
-%s
-}
-`, clientCertConfig)
+%s%s}
+`, clientCertConfig, tlsGroupConfig)
 	// #nosec G306 -- non-secret fixture config or public certificates must be readable by the container user.
-	if err := os.WriteFile(filepath.Join(dir, "openbao.hcl"), []byte(raw), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(f.certDir, "openbao.hcl"), []byte(raw), 0o644); err != nil {
 		return fmt.Errorf("write OpenBao raft storage config: %w", err)
 	}
 	return nil

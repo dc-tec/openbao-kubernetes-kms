@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/tls"
 	"encoding/json"
 	"encoding/pem"
 	"net/http"
@@ -68,6 +69,9 @@ func TestOAuth2CommandWiringAndDiagnostics(t *testing.T) {
 			return
 		}
 		if r.URL.Path == "/v1/"+cfg.Auth.JWT.MountPath+"/login" {
+			if r.TLS.CurveID != tls.X25519MLKEM768 {
+				t.Error("expected hybrid TLS on the OpenBao endpoint")
+			}
 			_, _ = w.Write([]byte(`{"auth":{"client_token":"test-openbao-token","lease_duration":3600,"renewable":false}}`))
 			return
 		}
@@ -75,6 +79,10 @@ func TestOAuth2CommandWiringAndDiagnostics(t *testing.T) {
 		w.WriteHeader(http.StatusNotFound)
 	}))
 	t.Cleanup(server.Close)
+	issuer := httptest.NewUnstartedServer(server.Config.Handler)
+	issuer.TLS = &tls.Config{MinVersion: tls.VersionTLS13, CurvePreferences: []tls.CurveID{tls.X25519}}
+	issuer.StartTLS()
+	t.Cleanup(issuer.Close)
 	dir := t.TempDir()
 	ca := filepath.Join(dir, "issuer-ca.pem")
 	secret := filepath.Join(dir, "client-secret")
@@ -86,6 +94,7 @@ func TestOAuth2CommandWiringAndDiagnostics(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg.OpenBao.Address = server.URL
+	cfg.OpenBao.TLSKeyExchangePolicy = "require-hybrid"
 	cfg.OpenBao.CACertFile = ca
 	cfg.OpenBao.TLSServerName = "example.com"
 	cfg.Auth.JWT.Source = config.JWTSourceOAuth2
@@ -93,7 +102,7 @@ func TestOAuth2CommandWiringAndDiagnostics(t *testing.T) {
 	cfg.Auth.JWT.ExpectedIssuer = claims.Issuer
 	cfg.Auth.JWT.ExpectedAudience = claims.Audience
 	cfg.Auth.JWT.OAuth2 = config.OAuth2Config{
-		TokenURL: server.URL + "/token", ClientID: "provider", ClientSecretFile: secret,
+		TokenURL: issuer.URL + "/token", ClientID: "provider", ClientSecretFile: secret,
 		AuthMethod: "client_secret_basic", CACertFile: ca,
 	}
 	report := cli.Report{Name: reportNameDoctor}

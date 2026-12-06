@@ -131,6 +131,8 @@ $(1): verify-e2e-manifest
 endef
 
 $(eval $(call kind-e2e-target,test-e2e-kind-smoke,^TestKindKMSV2SmokeE2E$$$$,30m))
+$(eval $(call kind-e2e-target,test-e2e-kind-hybrid-tls,^TestKindHybridTLSE2E$$$$,60m))
+$(eval $(call kind-e2e-target,test-e2e-kind-require-hybrid-tls,^TestKindRequireHybridTLSE2E$$$$,60m))
 $(eval $(call kind-e2e-target,test-e2e-kind-oauth2,^TestKindOAuth2KeycloakE2E$$$$,25m))
 $(eval $(call kind-e2e-target,test-e2e-kind-convergence,^TestKindMultiControlPlaneConvergenceE2E$$$$,45m))
 $(eval $(call kind-e2e-target,test-e2e-kind-kit-acceptance,^TestKindGeneratedKitAcceptanceE2E$$$$,35m))

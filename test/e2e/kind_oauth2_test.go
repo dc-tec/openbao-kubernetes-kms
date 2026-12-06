@@ -175,7 +175,7 @@ func stageKindOAuthProvider(t *testing.T, ctx context.Context, docker, node, ima
 	t.Helper()
 	dir := t.TempDir()
 	base := filepath.Join(dir, "base.yaml")
-	writeKindProviderConfig(t, base, bao)
+	writeKindProviderConfig(t, base, bao, "")
 	cfg, err := config.Load(config.NewRuntime(), config.LoadOptions{Path: base})
 	if err != nil {
 		t.Fatal(err)

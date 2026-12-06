@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/dc-tec/openbao-kubernetes-kms/internal/config"
+	"github.com/dc-tec/openbao-kubernetes-kms/internal/openbao"
 	"gopkg.in/yaml.v3"
 )
 
@@ -37,12 +38,13 @@ type serverConfigFile struct {
 }
 
 type openBaoConfigFile struct {
-	Address       string `yaml:"address"`
-	Namespace     string `yaml:"namespace"`
-	CACertFile    string `yaml:"caCertFile"`
-	TLSServerName string `yaml:"tlsServerName"`
-	Timeout       string `yaml:"timeout"`
-	InstanceID    string `yaml:"instanceId"`
+	Address              string `yaml:"address"`
+	Namespace            string `yaml:"namespace"`
+	CACertFile           string `yaml:"caCertFile"`
+	TLSServerName        string `yaml:"tlsServerName"`
+	TLSKeyExchangePolicy string `yaml:"tlsKeyExchangePolicy,omitempty"`
+	Timeout              string `yaml:"timeout"`
+	InstanceID           string `yaml:"instanceId"`
 }
 
 type authConfigFile struct {
@@ -255,6 +257,9 @@ func RenderProviderConfig(cfg config.Config) ([]byte, error) {
 		return nil, fmt.Errorf("unsupported auth method %q", cfg.Auth.Method)
 	}
 
+	if cfg.OpenBao.TLSKeyExchangePolicy != openbao.TLSKeyExchangeDefault {
+		file.OpenBao.TLSKeyExchangePolicy = string(cfg.OpenBao.TLSKeyExchangePolicy)
+	}
 	return encodeYAML(file)
 }
 

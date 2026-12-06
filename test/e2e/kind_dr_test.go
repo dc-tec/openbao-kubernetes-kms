@@ -64,7 +64,7 @@ func TestKindDRRestoreRunbookE2E(t *testing.T) {
 		StorageVolume: primaryVolume,
 	})
 	loadProviderImageIntoKind(t, ctx, kindPath, clusterName, providerImage)
-	stageKindProvider(t, ctx, dockerPath, nodeName, providerImage, environment)
+	stageKindProvider(t, ctx, dockerPath, nodeName, providerImage, environment, "")
 	waitForKindProviderSocket(t, ctx, dockerPath, nodeName)
 	enableKindAPIServerKMS(t, ctx, dockerPath, kubectlPath, contextName, nodeName)
 

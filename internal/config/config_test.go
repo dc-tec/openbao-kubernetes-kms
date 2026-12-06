@@ -746,6 +746,7 @@ func TestIdentityFingerprintIsStableAndSensitiveToIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatalf("fingerprint config: %v", err)
 	}
+	cfg.OpenBao.TLSKeyExchangePolicy = "require-hybrid"
 	second, err := IdentityFingerprint(cfg)
 	if err != nil {
 		t.Fatalf("fingerprint config again: %v", err)
@@ -854,5 +855,40 @@ func writeFile(t *testing.T, path string, mode os.FileMode, content string) {
 	}
 	if err := os.Chmod(path, mode); err != nil {
 		t.Fatalf("chmod %s: %v", path, err)
+	}
+}
+
+func TestOpenBaoTLSKeyExchangePolicy(t *testing.T) {
+	base, err := os.ReadFile("../../test/testdata/config/valid.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ value, want string }{
+		{"", "default"},
+		{"default", "default"},
+		{"require-hybrid", "require-hybrid"},
+		{"hybrid", ""},
+		{"null", ""},
+		{"\"\"", ""},
+		{"true", ""},
+		{"{}", ""},
+		{"[]", ""},
+		{"42", ""},
+	} {
+		data := string(base)
+		if tc.value != "" {
+			data = strings.Replace(data, "openbao:\n", "openbao:\n  tlsKeyExchangePolicy: "+tc.value+"\n", 1)
+		}
+		cfg, err := Load(NewFileRuntime(), LoadOptions{Content: []byte(data)})
+		if err == nil {
+			err = Validate(cfg, ValidationOptions{})
+		}
+		if tc.want == "" {
+			if err == nil {
+				t.Errorf("accepted policy %s", tc.value)
+			}
+		} else if err != nil || string(cfg.OpenBao.TLSKeyExchangePolicy) != tc.want {
+			t.Errorf("policy %q: got %q, %v", tc.value, cfg.OpenBao.TLSKeyExchangePolicy, err)
+		}
 	}
 }

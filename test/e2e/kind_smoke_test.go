@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/dc-tec/openbao-kubernetes-kms/internal/config"
+	"github.com/dc-tec/openbao-kubernetes-kms/internal/openbao"
 	"github.com/dc-tec/openbao-kubernetes-kms/internal/scaffold"
 	"github.com/dc-tec/openbao-kubernetes-kms/test/e2e/framework"
 )
@@ -44,6 +45,17 @@ const (
 )
 
 func TestKindKMSV2SmokeE2E(t *testing.T) {
+	runKindKMSV2Smoke(t, framework.OpenBaoEnvironmentConfig{}, kindSmokeChecks{})
+}
+
+type kindSmokeChecks struct {
+	policy         openbao.TLSKeyExchangePolicy
+	listener       func(*testing.T, context.Context, *framework.OpenBaoEnvironment)
+	beforeColdRead func(*testing.T, context.Context, string, string, *framework.OpenBaoEnvironment)
+}
+
+func runKindKMSV2Smoke(t *testing.T, cfg framework.OpenBaoEnvironmentConfig, checks kindSmokeChecks) {
+	t.Helper()
 	t.Setenv("KUBECONFIG", filepath.Join(t.TempDir(), "kubeconfig"))
 	if !kindCIEnabled() {
 		t.Skip(envKindCI + "=true is required")
@@ -81,11 +93,15 @@ func TestKindKMSV2SmokeE2E(t *testing.T) {
 		}
 	})
 
+	t.Logf("create Kind cluster %s with %s and provider %s", clusterName, nodeImage, providerImage)
 	createKindCluster(t, ctx, kindPath, clusterName, nodeImage)
 
-	environment = startKindOpenBao(t, ctx)
+	environment = startKindOpenBaoWithConfig(t, ctx, cfg)
+	if checks.listener != nil {
+		checks.listener(t, ctx, environment)
+	}
 	loadProviderImageIntoKind(t, ctx, kindPath, clusterName, providerImage)
-	stageKindProvider(t, ctx, dockerPath, nodeName, providerImage, environment)
+	stageKindProvider(t, ctx, dockerPath, nodeName, providerImage, environment, checks.policy)
 	waitForKindProviderSocket(t, ctx, dockerPath, nodeName)
 	enableKindAPIServerKMS(t, ctx, dockerPath, kubectlPath, contextName, nodeName)
 
@@ -93,9 +109,14 @@ func TestKindKMSV2SmokeE2E(t *testing.T) {
 	createKindSecret(t, ctx, kubectlPath, contextName, secretValue)
 	assertKindSecretReadable(t, ctx, kubectlPath, contextName, secretValue)
 	assertKindEtcdEncrypted(t, ctx, dockerPath, nodeName, secretValue)
+	t.Log("verified KMS v2 envelope in etcd")
 	verifyKindJWTRotation(t, ctx, dockerPath, nodeName, environment)
+	if checks.beforeColdRead != nil {
+		checks.beforeColdRead(t, ctx, dockerPath, nodeName, environment)
+	}
 	restartKindAPIServer(t, ctx, dockerPath, kubectlPath, contextName, nodeName)
 	assertKindSecretReadable(t, ctx, kubectlPath, contextName, secretValue)
+	t.Log("verified Secret readback after kube-apiserver restart")
 }
 
 func TestKindMultiControlPlaneConvergenceE2E(t *testing.T) {
@@ -140,7 +161,7 @@ func TestKindMultiControlPlaneConvergenceE2E(t *testing.T) {
 	environment = startKindOpenBao(t, ctx)
 	loadProviderImageIntoKind(t, ctx, kindPath, clusterName, providerImage)
 	for _, nodeName := range nodeNames {
-		stageKindProvider(t, ctx, dockerPath, nodeName, providerImage, environment)
+		stageKindProvider(t, ctx, dockerPath, nodeName, providerImage, environment, "")
 	}
 	for _, nodeName := range nodeNames {
 		waitForKindProviderSocket(t, ctx, dockerPath, nodeName)
@@ -229,7 +250,7 @@ func TestKindStaticPodUpgradeRollbackE2E(t *testing.T) {
 	environment = startKindOpenBao(t, ctx)
 	loadProviderImageIntoKind(t, ctx, kindPath, clusterName, providerImage)
 	loadProviderImageIntoKind(t, ctx, kindPath, clusterName, candidateImage)
-	stageKindProvider(t, ctx, dockerPath, nodeName, providerImage, environment)
+	stageKindProvider(t, ctx, dockerPath, nodeName, providerImage, environment, "")
 	waitForKindProviderSocket(t, ctx, dockerPath, nodeName)
 	enableKindAPIServerKMS(t, ctx, dockerPath, kubectlPath, contextName, nodeName)
 
@@ -389,11 +410,12 @@ func stageKindProvider(
 	nodeName string,
 	providerImage string,
 	environment *framework.OpenBaoEnvironment,
+	policy openbao.TLSKeyExchangePolicy,
 ) {
 	t.Helper()
 
 	stagingDir := t.TempDir()
-	writeKindProviderConfig(t, filepath.Join(stagingDir, "provider.yaml"), environment)
+	writeKindProviderConfig(t, filepath.Join(stagingDir, "provider.yaml"), environment, policy)
 	pinnedImage := pinKindProviderImage(t, ctx, dockerPath, nodeName, providerImage)
 	writeKindProviderStaticPod(
 		t,
@@ -686,7 +708,9 @@ func restartKindAPIServer(
 	t.Helper()
 
 	previousID := waitForKindAPIServerContainer(t, ctx, dockerPath, nodeName)
-	output, err := runDockerOutput(ctx, dockerPath, "exec", nodeName, "crictl", "stop", previousID)
+	// Allow the runtime call to outlast the API server's graceful stop.
+	output, err := runDockerOutput(ctx, dockerPath, "exec", nodeName,
+		"crictl", "--timeout=60s", "stop", "--timeout=10", previousID)
 	if err != nil {
 		t.Fatalf("restart kube-apiserver container on %s: %v: %s\nkube-apiserver status:\n%s\nkube-apiserver logs:\n%s",
 			nodeName,
@@ -993,9 +1017,15 @@ func waitForKindAPIServerReady(ctx context.Context, kubectlPath string, contextN
 	return lastErr
 }
 
-func writeKindProviderConfig(t *testing.T, path string, environment *framework.OpenBaoEnvironment) {
+func writeKindProviderConfig(
+	t *testing.T, path string, environment *framework.OpenBaoEnvironment, policy openbao.TLSKeyExchangePolicy,
+) {
 	t.Helper()
 
+	policyLine := ""
+	if policy != "" {
+		policyLine = fmt.Sprintf("\n  tlsKeyExchangePolicy: %q", policy)
+	}
 	raw := fmt.Sprintf(`configVersion: v1alpha1
 server:
   socketPath: %q
@@ -1006,7 +1036,7 @@ server:
 openbao:
   address: %q
   caCertFile: %q
-  tlsServerName: %q
+  tlsServerName: %q%s
   timeout: 5s
   instanceId: openbao-ci-a
 auth:
@@ -1052,7 +1082,7 @@ logging:
 `, kindProviderSocketPath,
 		environment.ContainerAddress(),
 		kindProviderCAPath,
-		environment.TLSServerName,
+		environment.TLSServerName, policyLine,
 		environment.AuthMount,
 		environment.AuthRole,
 		kindProviderJWTPath,

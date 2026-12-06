@@ -344,10 +344,10 @@ func TestProbeEncryptDecrypt(t *testing.T) {
 }
 
 func TestTLSConfigRequiresCAAndServerName(t *testing.T) {
-	if _, err := NewTLSConfig("", "bao.example.internal"); err == nil {
+	if _, err := NewTLSConfig("", "bao.example.internal", TLSKeyExchangeDefault); err == nil {
 		t.Fatal("expected missing CA to fail")
 	}
-	if _, err := NewTLSConfig("ca.pem", ""); err == nil {
+	if _, err := NewTLSConfig("ca.pem", "", TLSKeyExchangeDefault); err == nil {
 		t.Fatal("expected missing server name to fail")
 	}
 }
