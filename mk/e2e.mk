@@ -137,6 +137,8 @@ $(eval $(call kind-e2e-target,test-e2e-kind-oauth2,^TestKindOAuth2KeycloakE2E$$$
 $(eval $(call kind-e2e-target,test-e2e-kind-convergence,^TestKindMultiControlPlaneConvergenceE2E$$$$,45m))
 $(eval $(call kind-e2e-target,test-e2e-kind-kit-acceptance,^TestKindGeneratedKitAcceptanceE2E$$$$,35m))
 $(eval $(call kind-e2e-target,test-e2e-kind-upgrade-rollback,^TestKindStaticPodUpgradeRollbackE2E$$$$,30m))
+test-e2e-kind-rolling-upgrade: export E2E_PROVIDER_ROLLING_BASELINE_IMAGE := $(E2E_PROVIDER_ROLLING_BASELINE_IMAGE)
+$(eval $(call kind-e2e-target,test-e2e-kind-rolling-upgrade,^TestKindRollingProviderUpgradeE2E$$$$,45m))
 $(eval $(call kind-e2e-target,test-e2e-kind-dr-runbook,^TestKindDRRestoreRunbookE2E$$$$,35m))
 
 .PHONY: test-e2e-provider-baseline
