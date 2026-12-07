@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/dc-tec/openbao-kubernetes-kms/internal/openbao"
 )
 
 // Match OpenBao's framework.GenericNameRegex used by Transit key metadata paths.
@@ -230,6 +232,11 @@ func validateValues(cfg Config) []ValidationProblem {
 
 	if cfg.Rotation.Mode != defaultRotationMode {
 		appendProblem(&problems, "rotation.mode", "only observed is supported")
+	}
+	switch cfg.OpenBao.TLSKeyExchangePolicy {
+	case openbao.TLSKeyExchangeDefault, openbao.TLSKeyExchangeRequireHybrid:
+	default:
+		appendProblem(&problems, "openbao.tlsKeyExchangePolicy", "must be default or require-hybrid")
 	}
 	validatePositiveDuration(&problems, "openbao.timeout", cfg.OpenBao.Timeout)
 	validatePositiveDuration(&problems, "auth.loginBeforeTokenExpiry", cfg.Auth.LoginBeforeTokenExpiry)

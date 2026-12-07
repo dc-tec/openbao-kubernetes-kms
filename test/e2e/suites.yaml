@@ -134,6 +134,46 @@ lanes:
     status: active
     reports: true
 
+  - id: kind-hybrid-tls
+    name: OpenBao Hybrid TLS Kubernetes Secret Readback
+    makeTarget: test-e2e-kind-hybrid-tls
+    package: ./test/e2e
+    labelFilter: kind && kmsv2 && tls
+    runRegex: ^TestKindHybridTLSE2E$
+    prScope: manual
+    environment: kind
+    isolation: local-cluster
+    timeout: 60m
+    parallelNodes: 1
+    requiredEnv:
+      - E2E_PROVIDER_IMAGE
+      - E2E_KIND_NODE_IMAGE
+    versionRefs:
+      - validation.openbao.previewMatrix
+      - validation.kubernetes.kindNodeImage
+    status: active
+    reports: true
+
+  - id: kind-require-hybrid-tls
+    name: OpenBao Required Hybrid TLS and Downgrade Recovery
+    makeTarget: test-e2e-kind-require-hybrid-tls
+    package: ./test/e2e
+    labelFilter: kind && kmsv2 && tls
+    runRegex: ^TestKindRequireHybridTLSE2E$
+    prScope: manual
+    environment: kind
+    isolation: local-cluster
+    timeout: 60m
+    parallelNodes: 1
+    requiredEnv:
+      - E2E_PROVIDER_IMAGE
+      - E2E_KIND_NODE_IMAGE
+    versionRefs:
+      - validation.openbao.previewMatrix
+      - validation.kubernetes.kindNodeImage
+    status: active
+    reports: true
+
   - id: openbao-cert-auth-ci
     name: OpenBao Certificate Auth CI
     makeTarget: test-e2e-cert-auth-openbao-ci

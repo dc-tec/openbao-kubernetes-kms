@@ -157,13 +157,14 @@ func (b runtimeBuilder) buildRuntime(
 		return serveDependencies{}, err
 	}
 	transitClient, err := openbao.NewClient(openbao.ClientConfig{
-		Address:       cfg.OpenBao.Address,
-		Namespace:     cfg.OpenBao.Namespace,
-		CACertFile:    cfg.OpenBao.CACertFile,
-		TLSServerName: cfg.OpenBao.TLSServerName,
-		Timeout:       cfg.OpenBao.Timeout,
-		TokenSource:   authManager,
-		Observer:      observer,
+		Address:              cfg.OpenBao.Address,
+		Namespace:            cfg.OpenBao.Namespace,
+		CACertFile:           cfg.OpenBao.CACertFile,
+		TLSServerName:        cfg.OpenBao.TLSServerName,
+		TLSKeyExchangePolicy: cfg.OpenBao.TLSKeyExchangePolicy,
+		Timeout:              cfg.OpenBao.Timeout,
+		TokenSource:          authManager,
+		Observer:             observer,
 	})
 	if err != nil {
 		return serveDependencies{}, err
@@ -329,12 +330,13 @@ func buildAuthManager(
 	switch cfg.Auth.Method {
 	case config.AuthMethodJWT:
 		authClient, err := openbao.NewAuthClient(openbao.AuthClientConfig{
-			Address:       cfg.OpenBao.Address,
-			Namespace:     cfg.OpenBao.Namespace,
-			CACertFile:    cfg.OpenBao.CACertFile,
-			TLSServerName: cfg.OpenBao.TLSServerName,
-			Timeout:       authLoginTimeout(cfg),
-			Observer:      observer,
+			Address:              cfg.OpenBao.Address,
+			Namespace:            cfg.OpenBao.Namespace,
+			CACertFile:           cfg.OpenBao.CACertFile,
+			TLSServerName:        cfg.OpenBao.TLSServerName,
+			TLSKeyExchangePolicy: cfg.OpenBao.TLSKeyExchangePolicy,
+			Timeout:              authLoginTimeout(cfg),
+			Observer:             observer,
 		})
 		if err != nil {
 			return nil, err

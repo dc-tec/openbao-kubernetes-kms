@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"crypto/rand"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"path"
@@ -38,6 +39,7 @@ const (
 	checkCertSPIFFE             = "auth.cert.spiffe"
 	checkEncryptionConfig       = "kubernetes.encryption_config"
 	checkOpenBaoTLS             = "openbao.tls"
+	checkOpenBaoTLSHandshake    = "openbao.tls.handshake"
 	checkOpenBaoAuth            = "openbao.auth"
 	checkTransitCapabilities    = "transit.capabilities"
 	checkTransitMetadata        = "transit.metadata"
@@ -256,12 +258,20 @@ func authenticateForDiagnostics(
 	report *cli.Report,
 	cfg config.Config,
 ) (diagnosticClients, bool) {
-	if _, err := openbao.NewTLSConfig(cfg.OpenBao.CACertFile, cfg.OpenBao.TLSServerName); err != nil {
+	tlsConfig, err := openbao.NewTLSConfig(
+		cfg.OpenBao.CACertFile, cfg.OpenBao.TLSServerName, cfg.OpenBao.TLSKeyExchangePolicy,
+	)
+	if err != nil {
 		report.Fail(checkOpenBaoTLS, "OpenBao TLS config", safeMessage(err))
 		report.Skip(checkOpenBaoAuth, openBaoAuthCheckName(cfg), "TLS configuration failed")
 		return diagnosticClients{}, false
 	}
 	report.Pass(checkOpenBaoTLS, "OpenBao TLS config", "CA bundle and server name are usable")
+
+	if report.Name == reportNameDoctor && !checkOpenBaoHandshake(ctx, report, cfg.OpenBao, tlsConfig) {
+		report.Skip(checkOpenBaoAuth, openBaoAuthCheckName(cfg), "TLS handshake failed")
+		return diagnosticClients{}, false
+	}
 
 	manager, err := buildAuthManager(ctx, cfg, nil)
 	if err != nil {
@@ -285,18 +295,34 @@ func authenticateForDiagnostics(
 	report.Pass(checkOpenBaoAuth, openBaoAuthCheckName(cfg), openBaoAuthPassMessage(cfg))
 
 	transitClient, err := openbao.NewClient(openbao.ClientConfig{
-		Address:       cfg.OpenBao.Address,
-		Namespace:     cfg.OpenBao.Namespace,
-		CACertFile:    cfg.OpenBao.CACertFile,
-		TLSServerName: cfg.OpenBao.TLSServerName,
-		Timeout:       cfg.OpenBao.Timeout,
-		TokenSource:   manager,
+		Address:              cfg.OpenBao.Address,
+		Namespace:            cfg.OpenBao.Namespace,
+		CACertFile:           cfg.OpenBao.CACertFile,
+		TLSServerName:        cfg.OpenBao.TLSServerName,
+		TLSKeyExchangePolicy: cfg.OpenBao.TLSKeyExchangePolicy,
+		Timeout:              cfg.OpenBao.Timeout,
+		TokenSource:          manager,
 	})
 	if err != nil {
 		report.Fail(checkOpenBaoTLS, "OpenBao TLS config", safeMessage(err))
 		return diagnosticClients{}, false
 	}
 	return diagnosticClients{transitClient: transitClient}, true
+}
+
+func checkOpenBaoHandshake(
+	ctx context.Context, report *cli.Report, cfg config.OpenBaoConfig, tlsConfig *tls.Config,
+) bool {
+	const title = "OpenBao TLS handshake"
+	state, err := openbao.ProbeTLS(ctx, cfg.Address, tlsConfig, cfg.Timeout)
+	if err != nil {
+		report.Fail(checkOpenBaoTLSHandshake, title, fmt.Sprintf("policy=%s %s", cfg.TLSKeyExchangePolicy, safeMessage(err)))
+		return false
+	}
+	message := fmt.Sprintf("policy=%s version=%s group=%s cipher=%s", cfg.TLSKeyExchangePolicy,
+		tls.VersionName(state.Version), state.CurveID, tls.CipherSuiteName(state.CipherSuite))
+	report.Pass(checkOpenBaoTLSHandshake, title, message)
+	return true
 }
 
 func isOAuth2Error(err error) bool {

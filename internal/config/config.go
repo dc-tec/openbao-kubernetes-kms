@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/dc-tec/openbao-kubernetes-kms/internal/oauth2"
+	"github.com/dc-tec/openbao-kubernetes-kms/internal/openbao"
 	"github.com/go-viper/mapstructure/v2"
 	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
@@ -92,12 +93,13 @@ type ServerConfig struct {
 
 // OpenBaoConfig contains OpenBao client settings.
 type OpenBaoConfig struct {
-	Address       string        `mapstructure:"address"`
-	Namespace     string        `mapstructure:"namespace"`
-	CACertFile    string        `mapstructure:"caCertFile"`
-	TLSServerName string        `mapstructure:"tlsServerName"`
-	Timeout       time.Duration `mapstructure:"timeout"`
-	InstanceID    string        `mapstructure:"instanceId"`
+	Address              string                       `mapstructure:"address"`
+	Namespace            string                       `mapstructure:"namespace"`
+	CACertFile           string                       `mapstructure:"caCertFile"`
+	TLSServerName        string                       `mapstructure:"tlsServerName"`
+	TLSKeyExchangePolicy openbao.TLSKeyExchangePolicy `mapstructure:"tlsKeyExchangePolicy"`
+	Timeout              time.Duration                `mapstructure:"timeout"`
+	InstanceID           string                       `mapstructure:"instanceId"`
 }
 
 // AuthConfig contains OpenBao authentication settings.
@@ -324,6 +326,13 @@ func Load(runtime *Runtime, opts LoadOptions) (Config, error) {
 		func(decoder *mapstructure.DecoderConfig) { decoder.WeaklyTypedInput = false },
 	); err != nil {
 		return Config{}, fmt.Errorf("decode config: %w", err)
+	}
+	if cfg.OpenBao.TLSKeyExchangePolicy == "" {
+		// Viper omits nulls and empty maps from decoded fields. Only absence selects the default.
+		if _, present := runtime.v.GetStringMap("openbao")["tlskeyexchangepolicy"]; present {
+			return Config{}, fmt.Errorf("decode config: openbao.tlsKeyExchangePolicy must be default or require-hybrid")
+		}
+		cfg.OpenBao.TLSKeyExchangePolicy = openbao.TLSKeyExchangeDefault
 	}
 	if legacyFileJWT(runtime, cfg) {
 		cfg.Auth.JWT.Source = JWTSourceFile
