@@ -142,10 +142,10 @@ jobs:
           retention-days: 14
 
   installation:
-    name: Generated kit / primary Kubernetes and OpenBao
+    name: Generated kit and rolling provider upgrade / primary Kubernetes and OpenBao
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 90
     env:
       E2E_PROVIDER_BUILD: "false"
       E2E_PROVIDER_IMAGE: ghcr.io/${{ github.repository_owner }}/bao-kms-provider:qualification-${{ github.sha }}
@@ -163,6 +163,10 @@ jobs:
           set -euo pipefail
           mkdir -p artifacts/e2e/qualification
           make test-e2e-kind-kit-acceptance 2>&1 | tee artifacts/e2e/qualification/kit-acceptance.log
+      - name: Roll the published provider to the candidate and back
+        run: |
+          set -euo pipefail
+          make test-e2e-kind-rolling-upgrade 2>&1 | tee artifacts/e2e/qualification/rolling-upgrade.log
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

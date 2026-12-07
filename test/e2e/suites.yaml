@@ -37,6 +37,28 @@ releaseGate:
         - kind-dr-runbook
 
 lanes:
+  - id: kind-rolling-upgrade
+    name: Kubernetes KMS v2 Rolling Provider Upgrade and Rollback
+    makeTarget: test-e2e-kind-rolling-upgrade
+    package: ./test/e2e
+    labelFilter: kind && kmsv2 && upgrade && rollback
+    runRegex: ^TestKindRollingProviderUpgradeE2E$
+    prScope: qualification
+    environment: kind
+    isolation: local-cluster
+    timeout: 45m
+    parallelNodes: 1
+    requiredEnv:
+      - E2E_PROVIDER_ROLLING_BASELINE_IMAGE
+      - E2E_PROVIDER_IMAGE
+      - E2E_KIND_NODE_IMAGE
+    versionRefs:
+      - validation.provider.rollingUpgradeBaselineImage
+      - validation.openbao.image
+      - validation.kubernetes.kindNodeImage
+    status: active
+    reports: true
+
   - id: kind-kit-acceptance
     name: Generated Static-Pod Kit Acceptance
     makeTarget: test-e2e-kind-kit-acceptance

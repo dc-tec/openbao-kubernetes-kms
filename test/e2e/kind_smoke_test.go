@@ -411,7 +411,7 @@ func stageKindProvider(
 	providerImage string,
 	environment *framework.OpenBaoEnvironment,
 	policy openbao.TLSKeyExchangePolicy,
-) {
+) string {
 	t.Helper()
 
 	stagingDir := t.TempDir()
@@ -452,6 +452,7 @@ func stageKindProvider(
 		filepath.Join(stagingDir, "bao-kms-provider.yaml"),
 		nodeName+":"+kindProviderStaticPodPath,
 	)
+	return pinnedImage
 }
 
 const kindProviderPermissionsScript = `set -eu
@@ -655,20 +656,21 @@ func assertKindEtcdEncryptedNamed(
 	nodeName string,
 	secretName string,
 	secretValue string,
-) {
+) []byte {
 	t.Helper()
 
 	output, err := runDockerOutput(ctx, dockerPath, "exec", nodeName, "sh", "-c", kindEtcdGetSecretScript(secretName))
 	if err != nil {
-		t.Fatalf("read Secret from etcd: %v: %s", err, redactKindEtcdOutput(output, secretValue))
+		t.Fatalf("read Secret %q from etcd: %v", secretName, err)
 	}
 	raw := []byte(output)
 	if bytes.Contains(raw, []byte(secretValue)) {
 		t.Fatal("etcd stored the Kubernetes Secret plaintext")
 	}
-	if !bytes.Contains(raw, []byte("k8s:enc:kms:v2:")) {
+	if !bytes.HasPrefix(raw, []byte("k8s:enc:kms:v2:")) {
 		t.Fatal("etcd Secret value did not use Kubernetes KMS v2 envelope format")
 	}
+	return raw
 }
 
 func kindEtcdGetSecretScript(secretName string) string {
@@ -684,17 +686,8 @@ crictl exec "$cid" etcdctl \
   --cacert=/etc/kubernetes/pki/etcd/ca.crt \
   --cert=/etc/kubernetes/pki/etcd/server.crt \
   --key=/etc/kubernetes/pki/etcd/server.key \
-  get /registry/secrets/default/%s
+  get --print-value-only /registry/secrets/default/%s
 `, secretName)
-}
-
-func redactKindEtcdOutput(output string, secretValue string) string {
-	redacted := strings.ReplaceAll(output, secretValue, "[redacted-secret]")
-	redacted = strings.TrimSpace(redacted)
-	if redacted == "" {
-		return "<empty>"
-	}
-	return redacted
 }
 
 func restartKindAPIServer(

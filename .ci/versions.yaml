@@ -131,6 +131,7 @@ validation:
         kindNodeImageDigest: sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
         releaseGate: true
   provider:
+    rollingUpgradeBaselineImage: ghcr.io/dc-tec/bao-kms-provider:0.1.0-preview.3@sha256:53b777fec9dadac21f6adcfc3b8c27f74f545fdfae839dddcb0627665b03e70f
     upgradeBaselineImage: ghcr.io/dc-tec/bao-kms-provider:0.1.0-preview.2@sha256:a0e4c9a1d406c9cb7e51e5804beb6c2237f2350e54ac452971e0e53697934e04
   releaseGateRows:
     - name: openbao-2.7.0

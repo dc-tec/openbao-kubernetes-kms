@@ -39,7 +39,8 @@ Kind and kubectl.
 | Kind required hybrid TLS | `make test-e2e-kind-require-hybrid-tls` | Enforces the client policy on both pinned listeners. Exercises a classical-only listener and recovery on OpenBao 2.7.0. |
 | Kind OAuth | `make test-e2e-kind-oauth2` | Pinned Keycloak, OpenBao OIDC discovery, generated provider static pod, both client authentication methods, secret rotation, issuer outage, and recovery while the protected API is stopped. Auth-failure waits include the full maximum token TTL, two probe intervals, two login timeouts, and five seconds of scheduling margin. Status, Encrypt, and Decrypt rejection assertions remain required. |
 | Kind convergence | `make test-e2e-kind-convergence` | Three API servers converge through node-local providers. |
-| Kind upgrade | `make test-e2e-kind-upgrade-rollback` | Static pod preview.2 upgrade rejection and cold readback after returning to preview.2. |
+| Kind legacy state rejection | `make test-e2e-kind-upgrade-rollback` | Static pod preview.2 upgrade rejection and cold readback after returning to preview.2. |
+| Kind rolling upgrade | `make test-e2e-kind-rolling-upgrade` | Preview.3 to candidate and back on three static-pod control-plane nodes, with cold reads across two Transit key versions. |
 | Kind DR runbook | `make test-e2e-kind-dr-runbook` | Raft restore, provider state rehydration, API server restart, and readback. |
 
 `make test-e2e` runs every enabled spec selected by labels. Soak lanes are
@@ -174,7 +175,7 @@ The release workflow separately tests the exact archives selected for
 publication. Authentication uses the controlled host-JWT fixture; this lane
 does not qualify a host credential agent or an existing-cluster migration.
 
-The provider upgrade lane pulls the published preview.2 image pinned by
+The legacy state rejection lane pulls the published preview.2 image pinned by
 `validation.provider.upgradeBaselineImage`. The candidate must reject its
 unbound state without changing the registry or checkpoint. Returning to
 preview.2 must read the original ciphertext. The Kind lane performs the same
@@ -183,6 +184,22 @@ clear caches before checking historical Secret reads. Preview.3 requires fresh
 installations; these tests do not establish in-place upgrade support. The
 provider lane also proves that preview.2 rejects bound preview.3 state,
 preserves both files, and permits the candidate to resume.
+
+Run `make test-e2e-kind-rolling-upgrade` to test an in-place provider upgrade
+from the published preview.3 image pinned by
+`validation.provider.rollingUpgradeBaselineImage`. To supply a prebuilt
+candidate, set `E2E_PROVIDER_IMAGE` to its local image tag and
+`E2E_PROVIDER_BUILD=false`.
+
+The test runs three Kind control-plane nodes with file JWT authentication and
+static pods. It writes one Secret before Transit rotation and another after
+all providers promote the new version. It checks each Secret's key ID in etcd.
+It then replaces one provider at a time, verifies the running binary, restarts
+that node's API server, and reads the Secrets directly through that endpoint.
+The first upgraded node writes a Secret that the two preview.3 nodes must read.
+The fully upgraded cluster writes another. Each node rolls back to preview.3
+and reads all four Secrets after an API server restart. This rollback covers
+unchanged configuration and a key rotation completed before the upgrade.
 
 The Kind DR lane rotates before backup, stops the provider while copying its
 registry and checkpoint, and validates the saved pair. It restores OpenBao
@@ -217,6 +234,7 @@ JWT provider image and one PKCS#11 test image, then reuses those images across:
 - The full Kind suite on all four Kubernetes versions with primary OpenBao.
 - Kind smoke and provider upgrade/rollback on all four Kubernetes versions with
   compatibility OpenBao.
+- Generated kit acceptance and the three-node provider upgrade from preview.3 on the primary Kubernetes and OpenBao versions.
 - The OpenBao server upgrade and a 30-minute load soak on primary OpenBao.
 
 The workflow summary records the provider commit and image IDs. Test artifacts
