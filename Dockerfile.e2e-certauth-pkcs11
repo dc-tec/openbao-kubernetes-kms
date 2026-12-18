@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
 
-FROM --platform=$TARGETPLATFORM docker.io/library/golang:1.27.4-bookworm@sha256:4fa7c968ba93f1635670522dbb01a2c78150443e1385746924566079f36570ea AS build
+FROM --platform=$TARGETPLATFORM docker.io/library/golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f AS build
 
 WORKDIR /src
 
@@ -31,9 +31,14 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     && CGO_ENABLED=1 GOOS=$TARGETOS GOARCH=$TARGETARCH go test -c -race -tags certauth_pkcs11 \
       -o /out/certauth-pkcs11.test ./internal/auth
 
-FROM docker.io/library/golang:1.27.4-bookworm@sha256:4fa7c968ba93f1635670522dbb01a2c78150443e1385746924566079f36570ea
+FROM docker.io/library/golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f
 
+# Apply Bookworm security fixes to the installed packages in this test image.
 RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --only-upgrade --no-remove --no-install-recommends \
+        bsdutils libblkid1 libc-bin libc-dev-bin libc6 libc6-dev libmount1 \
+        libpam-modules libpam-modules-bin libpam-runtime libpam0g libsmartcols1 \
+        libuuid1 libzstd1 linux-libc-dev login mount passwd util-linux util-linux-extra zlib1g \
     && apt-get install -y --no-install-recommends ca-certificates softhsm2 \
     && module_path="$(find /usr/lib -path '*/softhsm/libsofthsm2.so' -print -quit)" \
     && test -n "$module_path" \

@@ -2,8 +2,8 @@
 
 ## Security and Go toolchain
 
-Builds use Go 1.27.4. The module, development environment, CI, and container
-builders use the same pinned version. Source builds require Go 1.27.4 or later.
+Builds use Go 1.27.5. The module, development environment, CI, and container
+builders use the same pinned version. Source builds require Go 1.27.5 or later.
 Staticcheck 0.8.2 and golangci-lint 2.15.0 support the updated toolchain.
 
 Go 1.27.3 rejects certificate chains containing any of the eight compromised
@@ -14,14 +14,15 @@ roots with the configured bundle. Connections that trust an affected chain
 fail verification after this update. Replace affected certificates rather
 than disabling TLS verification.
 
-The update also includes the Go 1.27.2 security fixes and updates
-`golang.org/x/net` to v0.60.0 for the October HTTP/2 security fixes. Rebuild
-provider binaries and images to include these fixes. This does not update the
-separate OpenBao or Kubernetes API server binaries.
+Go 1.27.5 and `golang.org/x/net` v0.64.0 address excessive CPU use during
+IDNA processing and HTTP trailer forwarding. Rebuild provider binaries and
+images to include these fixes. This change leaves the OpenBao and Kubernetes
+API server binaries unchanged.
 
-See the [Go security fix](https://github.com/golang/go/issues/82345),
-[Go release history](https://go.dev/doc/devel/release#go1.27.3), and
-[HTTP/2 advisory](https://pkg.go.dev/vuln/GO-2026-6617).
+See the [certificate verification change](https://github.com/golang/go/issues/82345),
+[Go 1.27.5 release notes](https://go.dev/doc/devel/release#go1.27.5),
+[GO-2026-7051](https://pkg.go.dev/vuln/GO-2026-7051) and
+[GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052).
 
 ## File JWT compatibility
 
