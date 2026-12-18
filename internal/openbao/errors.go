@@ -69,6 +69,10 @@ func classifyTransportError(err error) ErrorClass {
 	}
 	var connectionErr *net.OpError
 	if errors.As(err, &connectionErr) {
+		// crypto/tls wraps peer alerts on TCP connections as remote errors.
+		if connectionErr.Op == "remote error" {
+			return ErrorClassTLSFailed
+		}
 		return ErrorClassConnectionFailed
 	}
 	return ErrorClassUnavailable

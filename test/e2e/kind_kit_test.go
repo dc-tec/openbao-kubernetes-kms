@@ -21,6 +21,8 @@ import (
 
 const kindKitDir = "/root/kms-install-kit"
 
+const kindDirectKubeconfig = "/root/kms-e2e-client.conf"
+
 func TestKindGeneratedKitAcceptanceE2E(t *testing.T) {
 	if !kindCIEnabled() {
 		t.Skip(envKindCI + "=true is required")
@@ -102,7 +104,7 @@ func installKindKitNode(
 	runDocker(t, ctx, docker, "exec", node, "mkdir", "-p", kindKitDir, kindEncryptionConfigDir)
 	// Joined nodes need not retain kubeadm's bootstrap client files. Reuse the
 	// cluster creator's private client configuration, with a direct endpoint below.
-	dockerCopy(t, ctx, docker, os.Getenv("KUBECONFIG"), node+":"+kindKitDir+"/api-client.conf")
+	dockerCopy(t, ctx, docker, os.Getenv("KUBECONFIG"), node+":"+kindDirectKubeconfig)
 	dockerCopy(t, ctx, docker, archive, node+":"+kindKitDir+"/kit.tar.gz")
 	runDocker(t, ctx, docker, "exec", node, "tar", "-xzf", kindKitDir+"/kit.tar.gz",
 		"-C", kindKitDir, "--strip-components=1")
@@ -243,7 +245,7 @@ func waitKindDirectAPI(t *testing.T, ctx context.Context, docker, node string) {
 	defer cancel()
 	for {
 		output, err := runDockerOutput(deadline, docker, "exec", node, "kubectl",
-			"--kubeconfig="+kindKitDir+"/api-client.conf",
+			"--kubeconfig="+kindDirectKubeconfig,
 			"--server=https://127.0.0.1:6443", "--request-timeout=5s", "get", "--raw=/readyz")
 		if err == nil {
 			return
@@ -269,16 +271,10 @@ func verifyKindKitWriterRollout(
 		value := "kit-acceptance-" + strconvTime(time.Now())
 		values = append(values, value)
 		name := fmt.Sprintf("kit-writer-%d", index)
-		valueFile := filepath.Join(t.TempDir(), "value")
-		if err := os.WriteFile(valueFile, []byte(value), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		dockerCopy(t, ctx, docker, valueFile, writer+":"+kindKitDir+"/value")
-		runDocker(t, ctx, docker, "exec", writer, "kubectl", "--kubeconfig="+kindKitDir+"/api-client.conf",
-			"--server=https://127.0.0.1:6443", "create", "secret", "generic", name, "--from-file=value="+kindKitDir+"/value")
+		createKindDirectSecret(t, ctx, docker, writer, name, value)
 		assertKindEtcdEncryptedNamed(t, ctx, docker, writer, name, value)
 		for _, reader := range nodes {
-			assertKindKitDirectRead(t, ctx, docker, reader, name, value)
+			assertKindDirectRead(t, ctx, docker, reader, name, value)
 		}
 		t.Logf("writer %s: stored KMS envelope and direct reads through all three API servers passed", writer)
 	}
@@ -286,15 +282,27 @@ func verifyKindKitWriterRollout(
 		restartKindAPIServer(t, ctx, docker, kubectl, contextName, node)
 		waitKindDirectAPI(t, ctx, docker, node)
 		for index, value := range values {
-			assertKindKitDirectRead(t, ctx, docker, node, fmt.Sprintf("kit-writer-%d", index), value)
+			assertKindDirectRead(t, ctx, docker, node, fmt.Sprintf("kit-writer-%d", index), value)
 		}
 		t.Logf("API server %s: cold reads of all three Secrets passed", node)
 	}
 }
 
-func assertKindKitDirectRead(t *testing.T, ctx context.Context, docker, node, name, value string) {
+func createKindDirectSecret(t *testing.T, ctx context.Context, docker, writer, name, value string) {
 	t.Helper()
-	output, err := runDockerOutput(ctx, docker, "exec", node, "kubectl", "--kubeconfig="+kindKitDir+"/api-client.conf",
+	valueFile := filepath.Join(t.TempDir(), "value")
+	if err := os.WriteFile(valueFile, []byte(value), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	const nodeValue = "/root/kms-e2e-value"
+	dockerCopy(t, ctx, docker, valueFile, writer+":"+nodeValue)
+	runDocker(t, ctx, docker, "exec", writer, "kubectl", "--kubeconfig="+kindDirectKubeconfig,
+		"--server=https://127.0.0.1:6443", "create", "secret", "generic", name, "--from-file=value="+nodeValue)
+}
+
+func assertKindDirectRead(t *testing.T, ctx context.Context, docker, node, name, value string) {
+	t.Helper()
+	output, err := runDockerOutput(ctx, docker, "exec", node, "kubectl", "--kubeconfig="+kindDirectKubeconfig,
 		"--server=https://127.0.0.1:6443", "get", "secret", name, "-o", "jsonpath={.data.value}")
 	if err != nil {
 		t.Fatalf("direct Secret read through %s failed: %v", node, err)

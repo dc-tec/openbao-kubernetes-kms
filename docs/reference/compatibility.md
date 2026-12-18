@@ -7,6 +7,7 @@ verifiedBy:
   - .ci/versions.yaml
   - internal/config/validation.go
   - internal/keyregistry
+  - test/e2e/kind_hybrid_tls_test.go
 ---
 
 A release covers only what its release notes and this page list as tested.
@@ -72,6 +73,33 @@ The following matrix describes `0.1.0-preview.2`.
 | Transit key type | `aes256-gcm96` | Other AEAD types, derived or convergent keys |
 | Host | Linux control-plane nodes with filesystem Unix sockets | Windows, abstract Unix sockets |
 | Deployment | systemd and kubelet static pod | DaemonSet in the protected cluster, sidecar to `kube-apiserver` |
+
+## Hybrid TLS to OpenBao
+
+The provider's default TLS configuration can negotiate
+`X25519MLKEM768` (X25519 with ML-KEM-768). Whether the OpenBao API listener
+requires that group depends on the OpenBao version. Set
+`openbao.tlsKeyExchangePolicy: require-hybrid` to require this exchange on
+the provider’s connection to the TLS endpoint. Certificate authentication and
+the Transit key profile are independent of this setting.
+
+| OpenBao | Provider with default TLS settings | Classical-only TLS 1.3 client | TLS 1.2 client |
+|---|---|---|---|
+| `2.7.0` | TLS 1.3 with `X25519MLKEM768` | Rejected | Rejected |
+| `2.6.3` | TLS 1.3 with `X25519MLKEM768` | Accepted with `X25519` | Rejected |
+
+Both listeners used `tls_min_version = "tls13"`, `tls_max_version = "tls13"`,
+and `tls_key_exchange_preferences = ["X25519MLKEM768"]`. OpenBao 2.6.3
+accepted a classical key exchange with these settings. A successful hybrid
+handshake alone cannot establish that the listener requires hybrid exchange.
+
+The table records the default TLS behavior of the published `0.1.0-preview.3`
+provider and a build from commit `a938418`. Both ran on Linux arm64 with
+Kubernetes `1.37.0`, file-JWT authentication, an RSA server certificate, and a
+Transit `aes256-gcm96` key. The provider connected directly to OpenBao. The server
+handshakes observed on the control-plane node selected `TLS_AES_128_GCM_SHA256`
+on both versions. The [qualification test](/contribute/e2e-framework/#hybrid-tls-qualification)
+verified that the API server could read the encrypted Secret after a restart.
 
 ## Auth methods
 

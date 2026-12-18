@@ -26,6 +26,7 @@ func newCertAuthManager(
 		Namespace:            cfg.OpenBao.Namespace,
 		CACertFile:           cfg.OpenBao.CACertFile,
 		TLSServerName:        cfg.OpenBao.TLSServerName,
+		TLSKeyExchangePolicy: cfg.OpenBao.TLSKeyExchangePolicy,
 		Timeout:              authLoginTimeout(cfg),
 		GetClientCertificate: provider.GetClientCertificate,
 		Observer:             observer,

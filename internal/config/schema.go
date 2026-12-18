@@ -38,6 +38,7 @@ const configSchemaJSON = `{
         "namespace": {"type": "string", "pattern": "^$|^[^/%\\s]+(?:/[^/%\\s]+)*$"},
         "caCertFile": {"type": "string"},
         "tlsServerName": {"type": "string", "minLength": 1},
+        "tlsKeyExchangePolicy": {"type": "string", "enum": ["default", "require-hybrid"], "default": "default"},
         "timeout": {"type": "string"},
         "instanceId": {"type": "string", "minLength": 1}
       }

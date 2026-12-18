@@ -31,6 +31,7 @@ E2E_OPENBAO_IMAGE ?= $(shell awk '/^[[:space:]]*image:[[:space:]]*/ { gsub("\"",
 E2E_KEYCLOAK_IMAGE ?= $(shell awk '/^  keycloak:/{found=1;next} found && /^    image:/{print $$2;exit}' .ci/versions.yaml)
 E2E_PROVIDER_IMAGE ?= $(IMAGE_REPOSITORY):e2e-$(COMMIT)
 E2E_PROVIDER_BASELINE_IMAGE ?= $(shell awk '/^    upgradeBaselineImage:/{print $$2;exit}' .ci/versions.yaml)
+E2E_PROVIDER_ROLLING_BASELINE_IMAGE ?= $(shell awk '/^    rollingUpgradeBaselineImage:/{print $$2;exit}' .ci/versions.yaml)
 E2E_PROVIDER_OLD_IMAGE ?= $(IMAGE_REPOSITORY):e2e-upgrade-baseline
 E2E_PROVIDER_NEW_IMAGE ?= $(E2E_PROVIDER_IMAGE)
 E2E_PROVIDER_CERTAUTH_SPIFFE_IMAGE ?= $(IMAGE_REPOSITORY):e2e-certauth-spiffe-$(COMMIT)

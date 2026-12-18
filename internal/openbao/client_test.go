@@ -152,20 +152,25 @@ func TestNewAuthClientUsesClientCertificateCallback(t *testing.T) {
 		t.Fatalf("parse test server URL: %v", err)
 	}
 	cert := newClientTLSCertificate(t)
-	client, err := NewAuthClient(AuthClientConfig{
-		Address:       server.URL,
-		CACertFile:    caFile,
-		TLSServerName: parsed.Hostname(),
-		Timeout:       time.Second,
-		GetClientCertificate: func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
-			return &cert, nil
-		},
-	})
-	if err != nil {
-		t.Fatalf("new auth client: %v", err)
-	}
-	if _, err := client.LoginCert(context.Background(), CertLoginRequest{MountPath: "auth/cert"}); err != nil {
-		t.Fatalf("login cert with client certificate: %v", err)
+	for _, policy := range []TLSKeyExchangePolicy{TLSKeyExchangeDefault, TLSKeyExchangeRequireHybrid} {
+		t.Run(string(policy), func(t *testing.T) {
+			client, err := NewAuthClient(AuthClientConfig{
+				Address:              server.URL,
+				TLSKeyExchangePolicy: policy,
+				CACertFile:           caFile,
+				TLSServerName:        parsed.Hostname(),
+				Timeout:              time.Second,
+				GetClientCertificate: func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
+					return &cert, nil
+				},
+			})
+			if err != nil {
+				t.Fatalf("new auth client: %v", err)
+			}
+			if _, err := client.LoginCert(context.Background(), CertLoginRequest{MountPath: "auth/cert"}); err != nil {
+				t.Fatalf("login cert with client certificate: %v", err)
+			}
+		})
 	}
 }
 

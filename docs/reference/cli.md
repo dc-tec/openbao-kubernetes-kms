@@ -48,7 +48,8 @@ bao-kms-provider doctor \
 | `auth.cert.local` | The certificate identity is locally valid for authentication. |
 | `auth.cert.signer` | The signer matches the certificate and signs a probe. |
 | `kubernetes.encryption_config` | With `--encryption-config`: the configured provider uses KMS v2 and the matching socket. Warns if an `identity` fallback remains. |
-| `openbao.tls` | The CA bundle and TLS client configuration can be loaded. The subsequent login verifies the remote endpoint. |
+| `openbao.tls` | The CA bundle and TLS client configuration load. |
+| `openbao.tls.handshake` | A fresh connection verifies the OpenBao endpoint with the configured policy. Reports the policy, negotiated TLS version, key-exchange group, and cipher suite. |
 | `openbao.auth` | Login with the configured method and role succeeds. |
 | `transit.capabilities` | Required permissions exist, and the checked paths grant no prohibited management capabilities. |
 | `transit.metadata` | The configured Transit key metadata is readable. |

@@ -76,7 +76,7 @@ func requireProviderImageVersionsDiffer(
 	dockerPath string,
 	oldImage string,
 	newImage string,
-) {
+) (string, string) {
 	t.Helper()
 
 	oldVersion := providerImageVersion(t, ctx, dockerPath, oldImage)
@@ -85,6 +85,7 @@ func requireProviderImageVersionsDiffer(
 	if oldVersion == newVersion {
 		t.Fatalf("provider image version outputs are identical; expected distinct binaries")
 	}
+	return oldVersion, newVersion
 }
 
 func providerImageVersion(t *testing.T, ctx context.Context, dockerPath string, image string) string {

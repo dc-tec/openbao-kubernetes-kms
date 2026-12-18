@@ -74,13 +74,14 @@ func (s StaticTokenSource) Token(context.Context) (string, error) {
 
 // ClientConfig contains OpenBao HTTP client construction settings.
 type ClientConfig struct {
-	Address       string
-	Namespace     string
-	CACertFile    string
-	TLSServerName string
-	Timeout       time.Duration
-	TokenSource   TokenSource
-	Observer      RequestObserver
+	Address              string
+	Namespace            string
+	CACertFile           string
+	TLSServerName        string
+	TLSKeyExchangePolicy TLSKeyExchangePolicy
+	Timeout              time.Duration
+	TokenSource          TokenSource
+	Observer             RequestObserver
 }
 
 // AuthClientConfig contains OpenBao auth client construction settings.
@@ -89,6 +90,7 @@ type AuthClientConfig struct {
 	Namespace            string
 	CACertFile           string
 	TLSServerName        string
+	TLSKeyExchangePolicy TLSKeyExchangePolicy
 	Timeout              time.Duration
 	GetClientCertificate func(*tls.CertificateRequestInfo) (*tls.Certificate, error)
 	Observer             RequestObserver
@@ -127,7 +129,12 @@ type RequestObserver interface {
 
 // NewClient builds an OpenBao client with pinned CA roots and server-name validation.
 func NewClient(cfg ClientConfig) (*Client, error) {
-	httpClient, err := NewHTTPClient(cfg.CACertFile, cfg.TLSServerName, cfg.Timeout)
+	httpClient, err := NewHTTPClientWithTLSOptions(HTTPClientConfig{
+		CACertFile:           cfg.CACertFile,
+		TLSServerName:        cfg.TLSServerName,
+		TLSKeyExchangePolicy: cfg.TLSKeyExchangePolicy,
+		Timeout:              cfg.Timeout,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -160,6 +167,7 @@ func NewAuthClient(cfg AuthClientConfig) (*AuthClient, error) {
 	httpClient, err := NewHTTPClientWithTLSOptions(HTTPClientConfig{
 		CACertFile:           cfg.CACertFile,
 		TLSServerName:        cfg.TLSServerName,
+		TLSKeyExchangePolicy: cfg.TLSKeyExchangePolicy,
 		Timeout:              cfg.Timeout,
 		GetClientCertificate: cfg.GetClientCertificate,
 	})
@@ -186,8 +194,16 @@ func NewAuthClientWithHTTPClient(cfg AuthClientConfig, httpClient *http.Client) 
 	}, nil
 }
 
+// TLSKeyExchangePolicy selects the permitted OpenBao TLS key exchange.
+type TLSKeyExchangePolicy string
+
+const (
+	TLSKeyExchangeDefault       TLSKeyExchangePolicy = "default"
+	TLSKeyExchangeRequireHybrid TLSKeyExchangePolicy = "require-hybrid"
+)
+
 // NewTLSConfig returns a TLS config using the configured CA and server name.
-func NewTLSConfig(caCertFile string, serverName string) (*tls.Config, error) {
+func NewTLSConfig(caCertFile string, serverName string, policy TLSKeyExchangePolicy) (*tls.Config, error) {
 	if strings.TrimSpace(serverName) == "" {
 		return nil, fmt.Errorf("TLS server name is required")
 	}
@@ -205,17 +221,28 @@ func NewTLSConfig(caCertFile string, serverName string) (*tls.Config, error) {
 		return nil, fmt.Errorf("OpenBao CA bundle does not contain PEM certificates")
 	}
 
-	return &tls.Config{
+	cfg := &tls.Config{
 		MinVersion: tls.VersionTLS12,
 		RootCAs:    pool,
 		ServerName: serverName,
-	}, nil
+	}
+	switch policy {
+	case "", TLSKeyExchangeDefault:
+	case TLSKeyExchangeRequireHybrid:
+		cfg.MinVersion = tls.VersionTLS13
+		cfg.MaxVersion = tls.VersionTLS13
+		cfg.CurvePreferences = []tls.CurveID{tls.X25519MLKEM768}
+	default:
+		return nil, fmt.Errorf("unknown OpenBao TLS key exchange policy")
+	}
+	return cfg, nil
 }
 
 // HTTPClientConfig contains TLS policy for OpenBao HTTP clients.
 type HTTPClientConfig struct {
 	CACertFile           string
 	TLSServerName        string
+	TLSKeyExchangePolicy TLSKeyExchangePolicy
 	Timeout              time.Duration
 	GetClientCertificate func(*tls.CertificateRequestInfo) (*tls.Certificate, error)
 }
@@ -234,7 +261,7 @@ func NewHTTPClientWithTLSOptions(cfg HTTPClientConfig) (*http.Client, error) {
 	if cfg.Timeout <= 0 {
 		return nil, fmt.Errorf("OpenBao timeout must be positive")
 	}
-	tlsConfig, err := NewTLSConfig(cfg.CACertFile, cfg.TLSServerName)
+	tlsConfig, err := NewTLSConfig(cfg.CACertFile, cfg.TLSServerName, cfg.TLSKeyExchangePolicy)
 	if err != nil {
 		return nil, err
 	}

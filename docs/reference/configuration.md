@@ -46,9 +46,25 @@ Fields marked **required** have no usable default.
 | `openbao.address` | none | Required. HTTPS endpoint that serves requests directly. Every HTTP redirect is rejected, so for HA use server-side request forwarding or route to the active node. |
 | `openbao.caCertFile` | none | Required. CA bundle for OpenBao TLS. |
 | `openbao.tlsServerName` | none | Required. Expected server name in the OpenBao certificate. |
+| `openbao.tlsKeyExchangePolicy` | `default` | `default` uses Go’s supported groups with a TLS 1.2 minimum. `require-hybrid` permits only TLS 1.3 with `X25519MLKEM768`. |
 | `openbao.instanceId` | none | Required, identity-bearing. |
 | `openbao.namespace` | empty | Identity-bearing. A relative namespace such as `admin/workload-a`, sent as `X-Vault-Namespace`. Mount paths stay relative to it. |
 | `openbao.timeout` | `2s` | Deadline for one OpenBao request. Dial, TLS, and header timeouts are fixed. |
+
+The policy applies to every connection the provider opens to OpenBao, including
+login, token renewal, Transit, and CLI diagnostics. The OAuth token endpoint
+has separate TLS settings. If a load balancer terminates TLS, the provider
+verifies the connection to that load balancer. Its upstream connection needs
+its own TLS policy.
+
+Upgrade the provider binary before adding the field. Older binaries reject
+unknown configuration fields. Run `bao-kms-provider doctor --config <path>`
+on each control-plane node with the proposed `require-hybrid` configuration. Check that
+`openbao.tls.handshake` reports `policy=require-hybrid`, `version=TLS 1.3`,
+and `group=X25519MLKEM768`. Check each failover endpoint as well. Restart
+the provider with the validated configuration. A classical-only endpoint
+will reject the handshake before it receives a login or Transit request.
+Changing this setting preserves the KMS key ID and existing ciphertext.
 
 ### auth
 

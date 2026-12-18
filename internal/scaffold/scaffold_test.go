@@ -59,6 +59,7 @@ func TestRenderProviderConfigRoundTripsJWT(t *testing.T) {
 func TestRenderProviderConfigRoundTripsPKCS11(t *testing.T) {
 	want := loadConfig(t, systemdSamplePath)
 	want.Auth.Method = config.AuthMethodCert
+	want.OpenBao.TLSKeyExchangePolicy = "require-hybrid"
 	want.Auth.JWT = config.JWTAuthConfig{
 		MinRemainingTTL: want.Auth.JWT.MinRemainingTTL,
 		ClockSkewLeeway: want.Auth.JWT.ClockSkewLeeway,

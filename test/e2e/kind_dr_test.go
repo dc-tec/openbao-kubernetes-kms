@@ -64,7 +64,7 @@ func TestKindDRRestoreRunbookE2E(t *testing.T) {
 		StorageVolume: primaryVolume,
 	})
 	loadProviderImageIntoKind(t, ctx, kindPath, clusterName, providerImage)
-	stageKindProvider(t, ctx, dockerPath, nodeName, providerImage, environment)
+	stageKindProvider(t, ctx, dockerPath, nodeName, providerImage, environment, "")
 	waitForKindProviderSocket(t, ctx, dockerPath, nodeName)
 	enableKindAPIServerKMS(t, ctx, dockerPath, kubectlPath, contextName, nodeName)
 
@@ -114,7 +114,7 @@ func TestKindDRRestoreRunbookE2E(t *testing.T) {
 	assertKindEtcdEncryptedNamed(t, ctx, dockerPath, nodeName, restoredSecretName, restoredSecretValue)
 }
 
-func waitKindActiveVersion(t *testing.T, ctx context.Context, dockerPath, nodeName string, version int) {
+func waitKindActiveVersion(t *testing.T, ctx context.Context, dockerPath, nodeName string, version int) string {
 	t.Helper()
 	deadline := time.Now().Add(90 * time.Second)
 	for time.Now().Before(deadline) && ctx.Err() == nil {
@@ -123,12 +123,13 @@ func waitKindActiveVersion(t *testing.T, ctx context.Context, dockerPath, nodeNa
 		if err == nil && json.Unmarshal([]byte(output), &state) == nil && state.Validate() == nil {
 			active, activeErr := state.ActiveSnapshot()
 			if activeErr == nil && active.TransitVersion == version {
-				return
+				return active.KubernetesKeyID
 			}
 		}
 		time.Sleep(time.Second)
 	}
 	t.Fatalf("provider on %s did not promote Transit version %d", nodeName, version)
+	return ""
 }
 
 func waitForKindProviderStateFile(t *testing.T, ctx context.Context, dockerPath string, nodeName string) {
