@@ -30,7 +30,7 @@ The shell sets `GOTOOLCHAIN=local` and starts no services or credentials. Use
 add the Go language server and debugger.
 
 The hosted `Devenv Contract (advisory)` job installs Nix on Ubuntu 24.04
-(`x86_64-linux`). Installer action 32.1.0 uses Nix 2.36.0 by default; this
+(`x86_64-linux`). Installer action 32.1.1 uses Nix 2.36.1 by default; this
 Nix release does not provide an `x86_64-darwin` installer for Intel macOS.
 The job does not validate Nix installation on macOS. The
 `darwin/amd64` and `darwin/arm64` workstation CLI artifacts are cross-built
